@@ -2,7 +2,7 @@
 
 #include <iostream>
 
-int         pico_hub_wifi_get_country(pico_hub* hub, std::string& string)
+int  pico_hub_wifi_get_country(pico_hub* hub, std::string& string)
 {
 	char   buffer[2];
 	size_t buffer_length = sizeof(buffer);
@@ -10,31 +10,34 @@ int         pico_hub_wifi_get_country(pico_hub* hub, std::string& string)
 	if (auto error = pico_hub_wifi_get_country(hub, buffer, &buffer_length))
 		return error;
 
+	if (!buffer_length)
+		return PICO_HUB_ERROR_REQUEST_FAILED;
+
 	string.assign(buffer, buffer_length);
 
 	return PICO_HUB_ERROR_NONE;
 }
 
-const char* pico_hub_voltage_to_string(PICO_HUB_VOLTAGE value)
+auto pico_hub_voltage_to_string(PICO_HUB_VOLTAGE value)
 {
 	switch (value)
 	{
-		case PICO_HUB_VOLTAGE_0_85: return "0.85";
-		case PICO_HUB_VOLTAGE_0_90: return "0.90";
-		case PICO_HUB_VOLTAGE_0_95: return "0.95";
-		case PICO_HUB_VOLTAGE_1_00: return "1.00";
-		case PICO_HUB_VOLTAGE_1_05: return "1.05";
-		case PICO_HUB_VOLTAGE_1_10: return "1.10";
-		case PICO_HUB_VOLTAGE_1_15: return "1.15";
-		case PICO_HUB_VOLTAGE_1_20: return "1.20";
-		case PICO_HUB_VOLTAGE_1_25: return "1.25";
-		case PICO_HUB_VOLTAGE_1_30: return "1.30";
+		case PICO_HUB_VOLTAGE_0_85: return "+0.85 VDC";
+		case PICO_HUB_VOLTAGE_0_90: return "+0.90 VDC";
+		case PICO_HUB_VOLTAGE_0_95: return "+0.95 VDC";
+		case PICO_HUB_VOLTAGE_1_00: return "+1.00 VDC";
+		case PICO_HUB_VOLTAGE_1_05: return "+1.05 VDC";
+		case PICO_HUB_VOLTAGE_1_10: return "+1.10 VDC";
+		case PICO_HUB_VOLTAGE_1_15: return "+1.15 VDC";
+		case PICO_HUB_VOLTAGE_1_20: return "+1.20 VDC";
+		case PICO_HUB_VOLTAGE_1_25: return "+1.25 VDC";
+		case PICO_HUB_VOLTAGE_1_30: return "+1.30 VDC";
 	}
 
-	return "";
+	return "?";
 }
 
-int         pico_hub_get_latency_us(pico_hub* hub, uint32_t* value, uint32_t count)
+int  pico_hub_get_average_latency_us(pico_hub* hub, uint32_t* value, uint32_t count)
 {
 	uint64_t total = 0;
 
@@ -51,7 +54,7 @@ int         pico_hub_get_latency_us(pico_hub* hub, uint32_t* value, uint32_t cou
 	return PICO_HUB_ERROR_NONE;
 }
 
-int         pico_hub_get_and_display_pinout(pico_hub* hub)
+int  pico_hub_get_and_display_pinout(pico_hub* hub)
 {
 	uint32_t        clock;
 	pico_hub_pinout pinout;
@@ -155,67 +158,62 @@ int         pico_hub_get_and_display_pinout(pico_hub* hub)
 
 int main(int argc, char* argv[])
 {
-	uint64_t         id;
-	bool             led;
-	uint32_t         clock;
-	uint32_t         latency;
-	PICO_HUB_VOLTAGE voltage;
-	uint16_t         adc_value;
-
-	if (auto hub = pico_hub_open("\\\\.\\COM10"))
+	if (auto hub = pico_hub_open("\\\\.\\COM3"))
 	{
-		if (!pico_hub_get_id(hub, &id))
-			std::cout << "ID:  0x" << std::hex << id << std::dec << std::endl;
+		if (uint64_t id; !pico_hub_get_id(hub, &id))
+			std::cout << "ID: 0x" << std::hex << id << std::dec << std::endl;
 
-		if (!pico_hub_get_led(hub, &led))
-			std::cout << "LED:  " << (led ? "On" : "Off") << std::endl;
+		if (bool led; !pico_hub_get_led(hub, &led))
+			std::cout << "LED: " << (led ? "On" : "Off") << std::endl;
 
-		if (!pico_hub_get_clock(hub, &clock))
-			std::cout << "CPU Clock:  " << (clock / 1000000.0f) << " MHz" << std::endl;
+		if (uint32_t clock; !pico_hub_get_clock(hub, &clock))
+			std::cout << "CPU Clock: " << (clock / 1000000.0f) << " MHz" << std::endl;
 
-		if (!pico_hub_get_voltage(hub, &voltage))
-			std::cout << "CPU Voltage:  " << pico_hub_voltage_to_string(voltage) << std::endl;
+		if (PICO_HUB_VOLTAGE voltage; !pico_hub_get_voltage(hub, &voltage))
+			std::cout << "CPU Voltage: " << pico_hub_voltage_to_string(voltage) << std::endl;
 
-		if (!pico_hub_get_latency_us(hub, &latency, 1000))
+		if (uint32_t latency; !pico_hub_get_average_latency_us(hub, &latency, 1000))
 		{
-			std::cout << "Latency Average:  " << latency << " us" << std::endl;
-			std::cout << "Latency Samples:  " << 1000 << std::endl;
+			std::cout << "Latency Average: " << latency << " us" << std::endl;
+			std::cout << "Latency Samples: " << 1000 << std::endl;
 		}
 
 		pico_hub_get_and_display_pinout(hub);
 
 		if (std::string country; !pico_hub_wifi_get_country(hub, country))
+		{
 			std::cout << "WiFi Country: " << country << std::endl;
 
-		std::cout << "Scanning WiFi" << std::endl;
-		pico_hub_wifi_scan(hub, [](pico_hub* hub, const pico_hub_wifi_network* network, void* param) {
-			std::cout << "\t" << network->ssid << std::endl;
-			std::cout << "\t\tRSSI: " << network->rssi << std::endl;
-			std::cout << "\t\tAuth: " << (int)network->auth << std::endl;
-			std::cout << "\t\tChannel: " << (int)network->channel << std::endl;
-		}, nullptr);
+			std::cout << "Scanning WiFi" << std::endl;
+			pico_hub_wifi_scan(hub, [](pico_hub* hub, const pico_hub_wifi_network* network, void* param) {
+				std::cout << "\t" << network->ssid << std::endl;
+				std::cout << "\t\tRSSI: " << network->rssi << std::endl;
+				std::cout << "\t\tAuth: " << (int)network->auth << std::endl;
+				std::cout << "\t\tChannel: " << (int)network->channel << std::endl;
+			}, nullptr);
+		}
 
-		if (!pico_hub_adc_init(hub, (PICO_HUB_ADC)(PICO_HUB_ADC_GPIO_26 | PICO_HUB_ADC_GPIO_27 | PICO_HUB_ADC_GPIO_28 | PICO_HUB_ADC_SYSTEM_VOLTAGE | PICO_HUB_ADC_SYSTEM_TEMPERATURE)))
+		if (uint16_t adc_value; !pico_hub_adc_init(hub, (PICO_HUB_ADC)(PICO_HUB_ADC_GPIO_26 | PICO_HUB_ADC_GPIO_27 | PICO_HUB_ADC_GPIO_28 | PICO_HUB_ADC_SYSTEM_VOLTAGE | PICO_HUB_ADC_SYSTEM_TEMPERATURE)))
 		{
 			if (!pico_hub_adc_set_channel(hub, PICO_HUB_ADC_GPIO_26))
 				if (!pico_hub_adc_read(hub, &adc_value))
-					std::cout << "ADC0:  " << adc_value << std::endl;
+					std::cout << "ADC0: " << adc_value << std::endl;
 
 			if (!pico_hub_adc_set_channel(hub, PICO_HUB_ADC_GPIO_27))
 				if (!pico_hub_adc_read(hub, &adc_value))
-					std::cout << "ADC1:  " << adc_value << std::endl;
+					std::cout << "ADC1: " << adc_value << std::endl;
 
 			if (!pico_hub_adc_set_channel(hub, PICO_HUB_ADC_GPIO_28))
 				if (!pico_hub_adc_read(hub, &adc_value))
-					std::cout << "ADC2:  " << adc_value << std::endl;
+					std::cout << "ADC2: " << adc_value << std::endl;
 
 			if (!pico_hub_adc_set_channel(hub, PICO_HUB_ADC_SYSTEM_VOLTAGE))
 				if (!pico_hub_adc_read(hub, &adc_value))
-					std::cout << "ADC3:  " << adc_value << std::endl;
+					std::cout << "ADC3/VSYS: " << adc_value << std::endl;
 
 			if (!pico_hub_adc_set_channel(hub, PICO_HUB_ADC_SYSTEM_TEMPERATURE))
 				if (!pico_hub_adc_read(hub, &adc_value))
-					std::cout << "ADC4:  " << adc_value << std::endl;
+					std::cout << "ADC4/TSYS: " << adc_value << std::endl;
 
 			pico_hub_adc_deinit(hub);
 		}

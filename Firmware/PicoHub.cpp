@@ -1,10 +1,8 @@
-#include "Base16.hpp"
 #include "PicoHub.hpp"
 #include "Protocol.hpp"
 
 #include <string>
 #include <vector>
-#include <cassert>
 #include <cstring>
 #include <type_traits>
 
@@ -33,14 +31,6 @@
 static_assert(PICO_HUB_PWM_CHANNEL_A            == (int)PWM_CHAN_A);
 static_assert(PICO_HUB_PWM_CHANNEL_B            == (int)PWM_CHAN_B);
 
-// static_assert(PICO_HUB_GPIO_PULL_UP             == );
-// static_assert(PICO_HUB_GPIO_PULL_DOWN           == );
-static_assert(PICO_HUB_GPIO_SLEW_SLOW           == (int)GPIO_SLEW_RATE_SLOW);
-static_assert(PICO_HUB_GPIO_SLEW_FAST           == (int)GPIO_SLEW_RATE_FAST);
-static_assert(PICO_HUB_GPIO_VALUE_LOW           == false);
-static_assert(PICO_HUB_GPIO_VALUE_HIGH          == true);
-static_assert(PICO_HUB_GPIO_DIRECTION_IN        == false);
-static_assert(PICO_HUB_GPIO_DIRECTION_OUT       == true);
 static_assert(PICO_HUB_GPIO_DRIVE_STRENGTH_2MA  == (int)GPIO_DRIVE_STRENGTH_2MA);
 static_assert(PICO_HUB_GPIO_DRIVE_STRENGTH_4MA  == (int)GPIO_DRIVE_STRENGTH_4MA);
 static_assert(PICO_HUB_GPIO_DRIVE_STRENGTH_8MA  == (int)GPIO_DRIVE_STRENGTH_8MA);
@@ -81,7 +71,6 @@ bool pico_hub_packet_handler_get_pinout(const void* buffer, size_t size);
 bool pico_hub_packet_handler_get_latency(const void* buffer, size_t size);
 bool pico_hub_packet_handler_get_voltage(const void* buffer, size_t size);
 bool pico_hub_packet_handler_set_voltage(const void* buffer, size_t size);
-bool pico_hub_packet_handler_get_features(const void* buffer, size_t size);
 bool pico_hub_packet_handler_restart(const void* buffer, size_t size);
 bool pico_hub_packet_handler_shutdown(const void* buffer, size_t size);
 bool pico_hub_packet_handler_adc_init(const void* buffer, size_t size);
@@ -116,6 +105,7 @@ bool pico_hub_packet_handler_gpio_get_pull_up(const void* buffer, size_t size);
 bool pico_hub_packet_handler_gpio_set_pull_up(const void* buffer, size_t size);
 bool pico_hub_packet_handler_gpio_get_pull_down(const void* buffer, size_t size);
 bool pico_hub_packet_handler_gpio_set_pull_down(const void* buffer, size_t size);
+bool pico_hub_packet_handler_gpio_get_function(const void* buffer, size_t size);
 bool pico_hub_packet_handler_gpio_get_direction(const void* buffer, size_t size);
 bool pico_hub_packet_handler_gpio_set_direction(const void* buffer, size_t size);
 bool pico_hub_packet_handler_gpio_get_drive_strength(const void* buffer, size_t size);
@@ -133,7 +123,7 @@ bool pico_hub_packet_handler_wifi_ap_close(const void* buffer, size_t size);
 bool pico_hub_packet_handler_wifi_station_connect(const void* buffer, size_t size);
 bool pico_hub_packet_handler_wifi_station_disconnect(const void* buffer, size_t size);
 
-constexpr const pico_hub_packet_context pico_hub_packet_handlers[PICO_HUB_OPCODES_COUNT] =
+constexpr pico_hub_packet_context pico_hub_packet_handlers[PICO_HUB_OPCODES_COUNT] =
 {
 	{ PICO_HUB_OPCODE_GET_ID,                    &pico_hub_packet_handler_get_id },
 	{ PICO_HUB_OPCODE_GET_LED,                   &pico_hub_packet_handler_get_led },
@@ -183,6 +173,7 @@ constexpr const pico_hub_packet_context pico_hub_packet_handlers[PICO_HUB_OPCODE
 	{ PICO_HUB_OPCODE_GPIO_SET_PULL_UP,          &pico_hub_packet_handler_gpio_set_pull_up },
 	{ PICO_HUB_OPCODE_GPIO_GET_PULL_DOWN,        &pico_hub_packet_handler_gpio_get_pull_down },
 	{ PICO_HUB_OPCODE_GPIO_SET_PULL_DOWN,        &pico_hub_packet_handler_gpio_set_pull_down },
+	{ PICO_HUB_OPCODE_GPIO_GET_FUNCTION,         &pico_hub_packet_handler_gpio_get_function },
 	{ PICO_HUB_OPCODE_GPIO_GET_DIRECTION,        &pico_hub_packet_handler_gpio_get_direction },
 	{ PICO_HUB_OPCODE_GPIO_SET_DIRECTION,        &pico_hub_packet_handler_gpio_set_direction },
 	{ PICO_HUB_OPCODE_GPIO_GET_DRIVE_STRENGTH,   &pico_hub_packet_handler_gpio_get_drive_strength },
@@ -260,12 +251,12 @@ struct pico_hub_spi
 
 struct pico_hub_gpio
 {
-	bool    is_low;
-	bool    is_input;
-	bool    is_initialized;
+	bool                   is_low;
+	bool                   is_input;
+	bool                   is_initialized;
 
-	uint8_t pin;
-	int     function;
+	uint8_t                pin;
+	PICO_HUB_GPIO_FUNCTION function;
 };
 
 struct pico_hub_uart
@@ -360,30 +351,33 @@ auto cyw43_arch_lwip_sync(F&& function, TArgs ... args)
 
 bool pico_hub_io_send(const void* buffer, size_t size)
 {
-	auto value = (const uint8_t*)buffer;
-	char base16[2];
+	// auto value = (const uint8_t*)buffer;
+	// char base16[2];
 
-	for (size_t i = 0; i < size; ++i, ++value)
-	{
-		pico_hub_base16_encode(base16[0], base16[1], *value);
-		stdio_put_string(base16, 2, false, false);
-	}
+	// for (size_t i = 0; i < size; ++i, ++value)
+	// {
+	// 	pico_hub_base16_encode(base16[0], base16[1], *value);
+	// 	stdio_put_string(base16, 2, false, false);
+	// }
+
+	stdio_put_string((const char*)buffer, size, false, false);
 
 	return true;
 }
 bool pico_hub_io_receive(void* buffer, size_t size)
 {
 	auto value = (uint8_t*)buffer;
-	char base16[2];
+	// char base16[2];
 
 	for (size_t i = 0; i < size; ++i, ++value)
-	{
-		base16[0] = stdio_getchar();
-		base16[1] = stdio_getchar();
+		*value = stdio_getchar();
+	// {
+	// 	base16[0] = stdio_getchar();
+	// 	base16[1] = stdio_getchar();
 
-		if (!pico_hub_base16_decode(base16[0], base16[1], *value))
-			return false;
-	}
+	// 	if (!pico_hub_base16_decode(base16[0], base16[1], *value))
+	// 		return false;
+	// }
 
 	return true;
 }
@@ -508,7 +502,8 @@ bool pico_hub_debug_blink(uint32_t count = 1, uint32_t delay = 500)
 
 bool             pico_hub_init()
 {
-	assert(!pico_hub.is_created);
+	if (pico_hub.is_created)
+		return false;
 
 	memset(&pico_hub.adc, 0, sizeof(pico_hub_adc));
 	pico_hub.i2c[PICO_HUB_I2C_BUS_0] = { .bus = i2c0 };
@@ -648,8 +643,8 @@ bool             pico_hub_poll()
 }
 bool             pico_hub_run()
 {
-	assert(pico_hub.is_created);
-	assert(!pico_hub.is_running);
+	if (!pico_hub.is_created || pico_hub.is_running)
+		return false;
 
 	pico_hub.is_running = true;
 
@@ -676,14 +671,17 @@ bool             pico_hub_get_led(bool* value)
 		return false;
 
 #ifndef LIB_PICO_CYW43_ARCH
-	return pico_hub_gpio_read(PICO_HUB_GPIO_25, value);
+	*value = pico_hub_gpio_read(PICO_HUB_GPIO_25, value);
 #else
-	return cyw43_arch_gpio_get(CYW43_WL_GPIO_LED_PIN);
+	*value = cyw43_arch_gpio_get(CYW43_WL_GPIO_LED_PIN);
 #endif
+
+	return true;
 }
 bool             pico_hub_set_led(bool value)
 {
-	assert(pico_hub.is_created);
+	if (!pico_hub.is_created)
+		return false;
 
 #ifndef LIB_PICO_CYW43_ARCH
 	return pico_hub_gpio_write(PICO_HUB_GPIO_25, value);
@@ -700,7 +698,8 @@ uint32_t         pico_hub_get_clock()
 }
 bool             pico_hub_set_clock(uint32_t value, bool required)
 {
-	assert(pico_hub.is_created);
+	if (!pico_hub.is_created)
+		return false;
 
 	if (!set_sys_clock_hz(value, required))
 		return false;
@@ -783,7 +782,7 @@ void             pico_hub_get_pinout_spi(pico_hub_pinout* value)
 			.pin_cs    = pico_hub.spi[bus].pin_cs,
 			.pin_miso  = pico_hub.spi[bus].pin_miso,
 			.pin_mosi  = pico_hub.spi[bus].pin_mosi,
-			.pin_clock = pico_hub.spi[bus].pin_sclk 
+			.pin_clock = pico_hub.spi[bus].pin_sclk
 		};
 	}
 }
@@ -852,12 +851,15 @@ void             pico_hub_get_pinout(pico_hub_pinout* value)
 {
 	memset(value, 0, sizeof(pico_hub_pinout));
 
-	pico_hub_get_pinout_adc(value);
-	pico_hub_get_pinout_i2c(value);
-	pico_hub_get_pinout_pwm(value);
-	pico_hub_get_pinout_spi(value);
-	pico_hub_get_pinout_gpio(value);
-	pico_hub_get_pinout_uart(value);
+	if (pico_hub.is_created)
+	{
+		pico_hub_get_pinout_adc(value);
+		pico_hub_get_pinout_i2c(value);
+		pico_hub_get_pinout_pwm(value);
+		pico_hub_get_pinout_spi(value);
+		pico_hub_get_pinout_gpio(value);
+		pico_hub_get_pinout_uart(value);
+	}
 }
 
 PICO_HUB_VOLTAGE pico_hub_get_voltage()
@@ -866,7 +868,8 @@ PICO_HUB_VOLTAGE pico_hub_get_voltage()
 }
 bool             pico_hub_set_voltage(PICO_HUB_VOLTAGE value)
 {
-	assert(pico_hub.is_created);
+	if (!pico_hub.is_created)
+		return false;
 
 	vreg_set_voltage((vreg_voltage)value);
 
@@ -877,28 +880,25 @@ bool             pico_hub_set_voltage(PICO_HUB_VOLTAGE value)
 
 void             pico_hub_restart()
 {
-	assert(pico_hub.is_created);
-
-	*reinterpret_cast<volatile uint32_t*>(PPB_BASE + 0xED0C) = 0x05FA0004;
+	if (pico_hub.is_created)
+		*reinterpret_cast<volatile uint32_t*>(PPB_BASE + 0xED0C) = 0x05FA0004;
 }
 void             pico_hub_restart_to_mass_storage()
 {
-	assert(pico_hub.is_created);
-
-	reset_usb_boot(0, 0);
+	if (pico_hub.is_created)
+		reset_usb_boot(0, 0);
 }
 
 void             pico_hub_shutdown()
 {
-	assert(pico_hub.is_created);
-
 	if (pico_hub.is_running && !pico_hub.is_stopping)
 		pico_hub.is_stopping = true;
 }
 
 bool             pico_hub_adc_init(PICO_HUB_ADC channels)
 {
-	assert(pico_hub.is_created);
+	if (!pico_hub.is_created)
+		return false;
 
 	if (!pico_hub.adc.channels)
 	{
@@ -994,46 +994,43 @@ bool             pico_hub_adc_init(PICO_HUB_ADC channels)
 }
 void             pico_hub_adc_deinit()
 {
-	assert(pico_hub.is_created);
-
-	if (auto channels = pico_hub.adc.channels)
-	{
-		if (channels & PICO_HUB_ADC_GPIO_26)
+	if (pico_hub.is_created)
+		if (auto channels = pico_hub.adc.channels)
 		{
-			gpio_deinit(26);
-			pico_hub_gpio_set_function(26, PICO_HUB_GPIO_FUNCTION_NONE);
+			if (channels & PICO_HUB_ADC_GPIO_26)
+			{
+				gpio_deinit(26);
+				pico_hub_gpio_set_function(26, PICO_HUB_GPIO_FUNCTION_NONE);
+			}
+
+			if (channels & PICO_HUB_ADC_GPIO_27)
+			{
+				gpio_deinit(27);
+				pico_hub_gpio_set_function(27, PICO_HUB_GPIO_FUNCTION_NONE);
+			}
+
+			if (channels & PICO_HUB_ADC_GPIO_28)
+			{
+				gpio_deinit(28);
+				pico_hub_gpio_set_function(28, PICO_HUB_GPIO_FUNCTION_NONE);
+			}
+
+			if (channels & PICO_HUB_ADC_SYSTEM_VOLTAGE)
+			{
+				gpio_deinit(29);
+				pico_hub_gpio_set_function(29, PICO_HUB_GPIO_FUNCTION_NONE);
+			}
+
+			if (channels & PICO_HUB_ADC_SYSTEM_TEMPERATURE)
+				adc_set_temp_sensor_enabled(false);
+
+			pico_hub.adc.channel  = (PICO_HUB_ADC)0;
+			pico_hub.adc.channels = (PICO_HUB_ADC)0;
 		}
-
-		if (channels & PICO_HUB_ADC_GPIO_27)
-		{
-			gpio_deinit(27);
-			pico_hub_gpio_set_function(27, PICO_HUB_GPIO_FUNCTION_NONE);
-		}
-
-		if (channels & PICO_HUB_ADC_GPIO_28)
-		{
-			gpio_deinit(28);
-			pico_hub_gpio_set_function(28, PICO_HUB_GPIO_FUNCTION_NONE);
-		}
-
-		if (channels & PICO_HUB_ADC_SYSTEM_VOLTAGE)
-		{
-			gpio_deinit(29);
-			pico_hub_gpio_set_function(29, PICO_HUB_GPIO_FUNCTION_NONE);
-		}
-
-		if (channels & PICO_HUB_ADC_SYSTEM_TEMPERATURE)
-			adc_set_temp_sensor_enabled(false);
-
-		pico_hub.adc.channel  = (PICO_HUB_ADC)0;
-		pico_hub.adc.channels = (PICO_HUB_ADC)0;
-	}
 }
 bool             pico_hub_adc_get_channel(PICO_HUB_ADC* value)
 {
-	assert(pico_hub.is_created);
-
-	if (!pico_hub.adc.channel)
+	if (!pico_hub.is_created || !pico_hub.adc.channel)
 		return false;
 
 	*value = pico_hub.adc.channel;
@@ -1042,7 +1039,8 @@ bool             pico_hub_adc_get_channel(PICO_HUB_ADC* value)
 }
 bool             pico_hub_adc_set_channel(PICO_HUB_ADC value)
 {
-	assert(pico_hub.is_created);
+	if (!pico_hub.is_created)
+		return false;
 
 	if (!(pico_hub.adc.channels & value))
 		return false;
@@ -1062,9 +1060,7 @@ bool             pico_hub_adc_set_channel(PICO_HUB_ADC value)
 }
 bool             pico_hub_adc_read(uint16_t* value)
 {
-	assert(pico_hub.is_created);
-
-	if (!pico_hub.adc.channel)
+	if (!pico_hub.is_created || !pico_hub.adc.channel)
 		return false;
 
 	switch (pico_hub.adc.channel)
@@ -1120,7 +1116,8 @@ bool             pico_hub_adc_read(uint16_t* value)
 
 bool             pico_hub_i2c_init(PICO_HUB_I2C bus, uint8_t scl, uint8_t sda, uint32_t baud, uint8_t address, bool slave)
 {
-	assert(pico_hub.is_created);
+	if (!pico_hub.is_created)
+		return false;
 
 	if (bus >= PICO_HUB_I2C_BUS_COUNT)
 		return false;
@@ -1156,9 +1153,7 @@ bool             pico_hub_i2c_init(PICO_HUB_I2C bus, uint8_t scl, uint8_t sda, u
 }
 void             pico_hub_i2c_deinit(PICO_HUB_I2C bus)
 {
-	assert(pico_hub.is_created);
-
-	if (bus < PICO_HUB_I2C_BUS_COUNT)
+	if (pico_hub.is_created && (bus < PICO_HUB_I2C_BUS_COUNT))
 		if (auto i2c = &pico_hub.i2c[bus]; i2c->is_initialized)
 		{
 			i2c_deinit(i2c->bus);
@@ -1171,9 +1166,7 @@ void             pico_hub_i2c_deinit(PICO_HUB_I2C bus)
 }
 bool             pico_hub_i2c_read(PICO_HUB_I2C bus, uint8_t address, void* buffer, size_t size, bool stop)
 {
-	assert(pico_hub.is_created);
-
-	if (bus < PICO_HUB_I2C_BUS_COUNT)
+	if (pico_hub.is_created && (bus < PICO_HUB_I2C_BUS_COUNT))
 		if (auto i2c = &pico_hub.i2c[bus]; i2c->is_initialized)
 			return i2c_read_blocking(i2c->bus, address ? address : i2c->address, (uint8_t*)buffer, size, !stop) != PICO_ERROR_GENERIC;
 
@@ -1181,9 +1174,7 @@ bool             pico_hub_i2c_read(PICO_HUB_I2C bus, uint8_t address, void* buff
 }
 bool             pico_hub_i2c_write(PICO_HUB_I2C bus, uint8_t address, const void* buffer, size_t size, bool stop)
 {
-	assert(pico_hub.is_created);
-
-	if (bus < PICO_HUB_I2C_BUS_COUNT)
+	if (pico_hub.is_created && (bus < PICO_HUB_I2C_BUS_COUNT))
 		if (auto i2c = &pico_hub.i2c[bus]; i2c->is_initialized)
 			return i2c_write_blocking(i2c->bus, address ? address : i2c->address, (uint8_t*)buffer, size, !stop) != PICO_ERROR_GENERIC;
 
@@ -1191,9 +1182,7 @@ bool             pico_hub_i2c_write(PICO_HUB_I2C bus, uint8_t address, const voi
 }
 bool             pico_hub_i2c_write_read(PICO_HUB_I2C bus, uint8_t address, const void* tx, size_t tx_size, void* rx, size_t rx_size)
 {
-	assert(pico_hub.is_created);
-
-	if (bus < PICO_HUB_I2C_BUS_COUNT)
+	if (pico_hub.is_created && (bus < PICO_HUB_I2C_BUS_COUNT))
 		if (auto i2c = &pico_hub.i2c[bus]; i2c->is_initialized)
 		{
 			if (i2c_write_blocking(i2c->bus, address ? address : i2c->address, (const uint8_t*)tx, tx_size, true) == PICO_ERROR_GENERIC)
@@ -1210,7 +1199,7 @@ bool             pico_hub_i2c_write_read(PICO_HUB_I2C bus, uint8_t address, cons
 
 bool             pico_hub_pwm_get_slice_and_channel(uint8_t pin, uint8_t* slice, uint8_t* channel)
 {
-	if (pin >= PICO_HUB_GPIO_COUNT)
+	if (!pico_hub.is_created || (pin >= PICO_HUB_GPIO_COUNT))
 		return false;
 
 	*slice   = pwm_gpio_to_slice_num(pin);
@@ -1220,7 +1209,8 @@ bool             pico_hub_pwm_get_slice_and_channel(uint8_t pin, uint8_t* slice,
 }
 bool             pico_hub_pwm_init(uint8_t slice, uint16_t wrap, uint16_t level, float clkdiv)
 {
-	assert(pico_hub.is_created);
+	if (!pico_hub.is_created)
+		return false;
 
 	if (slice >= PICO_HUB_PWM_SLICES_COUNT)
 		return false;
@@ -1259,9 +1249,7 @@ bool             pico_hub_pwm_init(uint8_t slice, uint16_t wrap, uint16_t level,
 }
 void             pico_hub_pwm_deinit(uint8_t slice)
 {
-	assert(pico_hub.is_created);
-
-	if (slice < PICO_HUB_PWM_SLICES_COUNT)
+	if (pico_hub.is_created && (slice < PICO_HUB_PWM_SLICES_COUNT))
 		if (auto pwm = &pico_hub.pwm[slice]; pwm->is_initialized)
 		{
 			pwm_set_enabled(slice, false);
@@ -1277,9 +1265,7 @@ void             pico_hub_pwm_deinit(uint8_t slice)
 }
 bool             pico_hub_pwm_get_wrap(uint8_t slice, uint16_t* value)
 {
-	assert(pico_hub.is_created);
-
-	if (slice < PICO_HUB_PWM_SLICES_COUNT)
+	if (pico_hub.is_created && (slice < PICO_HUB_PWM_SLICES_COUNT))
 		if (auto pwm = &pico_hub.pwm[slice]; pwm->is_initialized)
 		{
 			*value = pwm->wrap;
@@ -1291,9 +1277,7 @@ bool             pico_hub_pwm_get_wrap(uint8_t slice, uint16_t* value)
 }
 bool             pico_hub_pwm_get_level(uint8_t slice, uint8_t channel, uint16_t* value)
 {
-	assert(pico_hub.is_created);
-
-	if ((slice < PICO_HUB_PWM_SLICES_COUNT) && (channel < PICO_HUB_PWM_CHANNELS_COUNT))
+	if (pico_hub.is_created && (slice < PICO_HUB_PWM_SLICES_COUNT) && (channel < PICO_HUB_PWM_CHANNELS_COUNT))
 		if (auto pwm = &pico_hub.pwm[slice]; pwm->is_initialized)
 		{
 			*value = pwm->channels[channel].level;
@@ -1305,9 +1289,7 @@ bool             pico_hub_pwm_get_level(uint8_t slice, uint8_t channel, uint16_t
 }
 bool             pico_hub_pwm_get_clkdiv(uint8_t slice, float* value)
 {
-	assert(pico_hub.is_created);
-
-	if (slice < PICO_HUB_PWM_SLICES_COUNT)
+	if (pico_hub.is_created && (slice < PICO_HUB_PWM_SLICES_COUNT))
 		if (auto pwm = &pico_hub.pwm[slice]; pwm->is_initialized)
 		{
 			*value = pwm->clkdiv;
@@ -1319,9 +1301,7 @@ bool             pico_hub_pwm_get_clkdiv(uint8_t slice, float* value)
 }
 bool             pico_hub_pwm_get_enabled(uint8_t slice, bool* value)
 {
-	assert(pico_hub.is_created);
-
-	if (slice < PICO_HUB_PWM_SLICES_COUNT)
+	if (pico_hub.is_created && (slice < PICO_HUB_PWM_SLICES_COUNT))
 		if (auto pwm = &pico_hub.pwm[slice]; pwm->is_initialized)
 		{
 			*value = pwm->is_enabled;
@@ -1333,9 +1313,7 @@ bool             pico_hub_pwm_get_enabled(uint8_t slice, bool* value)
 }
 bool             pico_hub_pwm_set_wrap(uint8_t slice, uint16_t value)
 {
-	assert(pico_hub.is_created);
-
-	if (slice < PICO_HUB_PWM_SLICES_COUNT)
+	if (pico_hub.is_created && (slice < PICO_HUB_PWM_SLICES_COUNT))
 		if (auto pwm = &pico_hub.pwm[slice]; pwm->is_initialized)
 		{
 			pwm_set_wrap(slice, value);
@@ -1349,9 +1327,7 @@ bool             pico_hub_pwm_set_wrap(uint8_t slice, uint16_t value)
 }
 bool             pico_hub_pwm_set_level(uint8_t slice, uint8_t channel, uint16_t value)
 {
-	assert(pico_hub.is_created);
-
-	if ((slice < PICO_HUB_PWM_SLICES_COUNT) && (channel < PICO_HUB_PWM_CHANNELS_COUNT))
+	if (pico_hub.is_created && (slice < PICO_HUB_PWM_SLICES_COUNT) && (channel < PICO_HUB_PWM_CHANNELS_COUNT))
 		if (auto pwm = &pico_hub.pwm[slice]; pwm->is_initialized)
 		{
 			pwm_set_chan_level(slice, channel, value);
@@ -1365,9 +1341,7 @@ bool             pico_hub_pwm_set_level(uint8_t slice, uint8_t channel, uint16_t
 }
 bool             pico_hub_pwm_set_clkdiv(uint8_t slice, float value)
 {
-	assert(pico_hub.is_created);
-
-	if (slice < PICO_HUB_PWM_SLICES_COUNT)
+	if (pico_hub.is_created && (slice < PICO_HUB_PWM_SLICES_COUNT))
 		if (auto pwm = &pico_hub.pwm[slice]; pwm->is_initialized)
 		{
 			pwm_set_clkdiv(slice, value);
@@ -1381,9 +1355,7 @@ bool             pico_hub_pwm_set_clkdiv(uint8_t slice, float value)
 }
 bool             pico_hub_pwm_set_enabled(uint8_t slice, bool set)
 {
-	assert(pico_hub.is_created);
-
-	if (slice < PICO_HUB_PWM_SLICES_COUNT)
+	if (pico_hub.is_created && (slice < PICO_HUB_PWM_SLICES_COUNT))
 		if (auto pwm = &pico_hub.pwm[slice]; pwm->is_initialized)
 		{
 			pwm_set_enabled(slice, set);
@@ -1398,7 +1370,8 @@ bool             pico_hub_pwm_set_enabled(uint8_t slice, bool set)
 
 bool             pico_hub_spi_init(PICO_HUB_SPI bus, uint8_t miso, uint8_t mosi, uint8_t clock, uint8_t cs, uint32_t baud, bool slave)
 {
-	assert(pico_hub.is_created);
+	if (!pico_hub.is_created)
+		return false;
 
 	if (bus >= PICO_HUB_SPI_BUS_COUNT)
 		return false;
@@ -1434,9 +1407,7 @@ bool             pico_hub_spi_init(PICO_HUB_SPI bus, uint8_t miso, uint8_t mosi,
 }
 void             pico_hub_spi_deinit(PICO_HUB_SPI bus)
 {
-	assert(pico_hub.is_created);
-
-	if (bus < PICO_HUB_SPI_BUS_COUNT)
+	if (pico_hub.is_created && (bus < PICO_HUB_SPI_BUS_COUNT))
 		if (auto spi = &pico_hub.spi[bus]; spi->is_initialized)
 		{
 			spi_deinit(spi->bus);
@@ -1451,9 +1422,7 @@ void             pico_hub_spi_deinit(PICO_HUB_SPI bus)
 }
 bool             pico_hub_spi_read(PICO_HUB_SPI bus, void* buffer, size_t size)
 {
-	assert(pico_hub.is_created);
-
-	if (bus < PICO_HUB_SPI_BUS_COUNT)
+	if (pico_hub.is_created && (bus < PICO_HUB_SPI_BUS_COUNT))
 		if (auto spi = &pico_hub.spi[bus]; spi->is_initialized)
 		{
 			spi_read_blocking(spi->bus, 0, (uint8_t*)buffer, size);
@@ -1465,9 +1434,7 @@ bool             pico_hub_spi_read(PICO_HUB_SPI bus, void* buffer, size_t size)
 }
 bool             pico_hub_spi_write(PICO_HUB_SPI bus, const void* buffer, size_t size)
 {
-	assert(pico_hub.is_created);
-
-	if (bus < PICO_HUB_SPI_BUS_COUNT)
+	if (pico_hub.is_created && (bus < PICO_HUB_SPI_BUS_COUNT))
 		if (auto spi = &pico_hub.spi[bus]; spi->is_initialized)
 		{
 			spi_write_blocking(spi->bus, (const uint8_t*)buffer, size);
@@ -1479,9 +1446,7 @@ bool             pico_hub_spi_write(PICO_HUB_SPI bus, const void* buffer, size_t
 }
 bool             pico_hub_spi_write_read(PICO_HUB_SPI bus, const void* tx, void* rx, size_t size)
 {
-	assert(pico_hub.is_created);
-
-	if (bus < PICO_HUB_SPI_BUS_COUNT)
+	if (pico_hub.is_created && (bus < PICO_HUB_SPI_BUS_COUNT))
 		if (auto spi = &pico_hub.spi[bus]; spi->is_initialized)
 		{
 			spi_write_read_blocking(spi->bus, (const uint8_t*)tx, (uint8_t*)rx, size);
@@ -1494,7 +1459,8 @@ bool             pico_hub_spi_write_read(PICO_HUB_SPI bus, const void* tx, void*
 
 bool             pico_hub_gpio_init(uint8_t pin, bool direction, bool value)
 {
-	assert(pico_hub.is_created);
+	if (!pico_hub.is_created)
+		return false;
 
 	if (pin >= PICO_HUB_GPIO_COUNT)
 		return false;
@@ -1517,9 +1483,7 @@ bool             pico_hub_gpio_init(uint8_t pin, bool direction, bool value)
 }
 void             pico_hub_gpio_deinit(uint8_t pin)
 {
-	assert(pico_hub.is_created);
-
-	if (pin < PICO_HUB_GPIO_COUNT)
+	if (pico_hub.is_created && (pin < PICO_HUB_GPIO_COUNT))
 		if (auto gpio = &pico_hub.gpio[pin]; gpio->is_initialized && (gpio->function == PICO_HUB_GPIO_FUNCTION_GPIO))
 		{
 			gpio_deinit(pin);
@@ -1529,16 +1493,14 @@ void             pico_hub_gpio_deinit(uint8_t pin)
 }
 bool             pico_hub_gpio_is_in_use(uint8_t pin)
 {
-	if (pin >= PICO_HUB_GPIO_COUNT)
+	if (!pico_hub.is_created || (pin >= PICO_HUB_GPIO_COUNT))
 		return false;
 
 	return pico_hub.gpio[pin].is_initialized;
 }
 bool             pico_hub_gpio_get_pull_up(uint8_t pin, bool* value)
 {
-	assert(pico_hub.is_created);
-
-	if (pin < PICO_HUB_GPIO_COUNT)
+	if (pico_hub.is_created && (pin < PICO_HUB_GPIO_COUNT))
 		if (auto gpio = &pico_hub.gpio[pin]; gpio->is_initialized)
 		{
 			*value = gpio_is_pulled_up(pin);
@@ -1550,9 +1512,7 @@ bool             pico_hub_gpio_get_pull_up(uint8_t pin, bool* value)
 }
 bool             pico_hub_gpio_set_pull_up(uint8_t pin, bool value)
 {
-	assert(pico_hub.is_created);
-
-	if (pin < PICO_HUB_GPIO_COUNT)
+	if (pico_hub.is_created && (pin < PICO_HUB_GPIO_COUNT))
 		if (auto gpio = &pico_hub.gpio[pin]; gpio->is_initialized)
 		{
 			gpio_set_pulls(pin, value, gpio_is_pulled_down(pin));
@@ -1564,9 +1524,7 @@ bool             pico_hub_gpio_set_pull_up(uint8_t pin, bool value)
 }
 bool             pico_hub_gpio_get_pull_down(uint8_t pin, bool* value)
 {
-	assert(pico_hub.is_created);
-
-	if (pin < PICO_HUB_GPIO_COUNT)
+	if (pico_hub.is_created && (pin < PICO_HUB_GPIO_COUNT))
 		if (auto gpio = &pico_hub.gpio[pin]; gpio->is_initialized)
 		{
 			*value = gpio_is_pulled_down(pin);
@@ -1578,9 +1536,7 @@ bool             pico_hub_gpio_get_pull_down(uint8_t pin, bool* value)
 }
 bool             pico_hub_gpio_set_pull_down(uint8_t pin, bool value)
 {
-	assert(pico_hub.is_created);
-
-	if (pin < PICO_HUB_GPIO_COUNT)
+	if (pico_hub.is_created && (pin < PICO_HUB_GPIO_COUNT))
 		if (auto gpio = &pico_hub.gpio[pin]; gpio->is_initialized)
 		{
 			gpio_set_pulls(pin, gpio_is_pulled_up(pin), value);
@@ -1590,21 +1546,21 @@ bool             pico_hub_gpio_set_pull_down(uint8_t pin, bool value)
 
 	return false;
 }
-int              pico_hub_gpio_get_function(uint8_t pin)
+bool             pico_hub_gpio_get_function(uint8_t pin, PICO_HUB_GPIO_FUNCTION* value)
 {
-	assert(pico_hub.is_created);
-
-	if (pin < PICO_HUB_GPIO_COUNT)
+	if (pico_hub.is_created && (pin < PICO_HUB_GPIO_COUNT))
 		if (auto gpio = &pico_hub.gpio[pin]; gpio->is_initialized)
-			return gpio->function;
+		{
+			*value = gpio->function;
 
-	return PICO_HUB_GPIO_FUNCTION_NONE;
+			return true;
+		}
+
+	return false;
 }
-bool             pico_hub_gpio_set_function(uint8_t pin, int value)
+bool             pico_hub_gpio_set_function(uint8_t pin, PICO_HUB_GPIO_FUNCTION value)
 {
-	assert(pico_hub.is_created);
-
-	if (pin >= PICO_HUB_GPIO_COUNT)
+	if (!pico_hub.is_created || (pin >= PICO_HUB_GPIO_COUNT))
 		return false;
 
 	auto gpio = &pico_hub.gpio[pin];
@@ -1620,9 +1576,7 @@ bool             pico_hub_gpio_set_function(uint8_t pin, int value)
 }
 bool             pico_hub_gpio_get_direction(uint8_t pin, bool* value)
 {
-	assert(pico_hub.is_created);
-
-	if (pin < PICO_HUB_GPIO_COUNT)
+	if (pico_hub.is_created && (pin < PICO_HUB_GPIO_COUNT))
 		if (auto gpio = &pico_hub.gpio[pin]; gpio->is_initialized)
 		{
 			*value = !gpio->is_input;
@@ -1634,9 +1588,7 @@ bool             pico_hub_gpio_get_direction(uint8_t pin, bool* value)
 }
 bool             pico_hub_gpio_set_direction(uint8_t pin, bool value)
 {
-	assert(pico_hub.is_created);
-
-	if (pin < PICO_HUB_GPIO_COUNT)
+	if (pico_hub.is_created && (pin < PICO_HUB_GPIO_COUNT))
 		if (auto gpio = &pico_hub.gpio[pin]; gpio->is_initialized)
 		{
 			gpio_set_dir(pin, value);
@@ -1648,25 +1600,21 @@ bool             pico_hub_gpio_set_direction(uint8_t pin, bool value)
 
 	return false;
 }
-bool             pico_hub_gpio_get_drive_strength(uint8_t pin, int* value)
+bool             pico_hub_gpio_get_drive_strength(uint8_t pin, PICO_HUB_GPIO_DRIVE_STRENGTH* value)
 {
-	assert(pico_hub.is_created);
-
-	if (pin < PICO_HUB_GPIO_COUNT)
+	if (pico_hub.is_created && (pin < PICO_HUB_GPIO_COUNT))
 		if (auto gpio = &pico_hub.gpio[pin]; gpio->is_initialized && !gpio->is_input)
 		{
-			*value = gpio_get_drive_strength(pin);
+			*value = (PICO_HUB_GPIO_DRIVE_STRENGTH)gpio_get_drive_strength(pin);
 
 			return true;
 		}
 
 	return false;
 }
-bool             pico_hub_gpio_set_drive_strength(uint8_t pin, int value)
+bool             pico_hub_gpio_set_drive_strength(uint8_t pin, PICO_HUB_GPIO_DRIVE_STRENGTH value)
 {
-	assert(pico_hub.is_created);
-
-	if (pin < PICO_HUB_GPIO_COUNT)
+	if (pico_hub.is_created && (pin < PICO_HUB_GPIO_COUNT))
 		if (auto gpio = &pico_hub.gpio[pin]; gpio->is_initialized && !gpio->is_input)
 		{
 			gpio_set_drive_strength(pin, (gpio_drive_strength)value);
@@ -1678,9 +1626,7 @@ bool             pico_hub_gpio_set_drive_strength(uint8_t pin, int value)
 }
 bool             pico_hub_gpio_read(uint8_t pin, bool* value)
 {
-	assert(pico_hub.is_created);
-
-	if (pin < PICO_HUB_GPIO_COUNT)
+	if (pico_hub.is_created && (pin < PICO_HUB_GPIO_COUNT))
 		if (auto gpio = &pico_hub.gpio[pin]; gpio->is_initialized)
 		{
 			*value = gpio->is_input ? gpio_get(pin) : !gpio->is_low;
@@ -1692,9 +1638,7 @@ bool             pico_hub_gpio_read(uint8_t pin, bool* value)
 }
 bool             pico_hub_gpio_write(uint8_t pin, bool value)
 {
-	assert(pico_hub.is_created);
-
-	if (pin < PICO_HUB_GPIO_COUNT)
+	if (pico_hub.is_created && (pin < PICO_HUB_GPIO_COUNT))
 		if (auto gpio = &pico_hub.gpio[pin]; gpio->is_initialized && !gpio->is_input)
 		{
 			gpio_put(pin, value);
@@ -1709,7 +1653,8 @@ bool             pico_hub_gpio_write(uint8_t pin, bool value)
 
 bool             pico_hub_uart_init(PICO_HUB_UART bus, uint8_t rx, uint8_t tx, uint32_t baud)
 {
-	assert(pico_hub.is_created);
+	if (!pico_hub.is_created)
+		return false;
 
 	if (bus >= PICO_HUB_UART_BUS_COUNT)
 		return false;
@@ -1738,9 +1683,7 @@ bool             pico_hub_uart_init(PICO_HUB_UART bus, uint8_t rx, uint8_t tx, u
 }
 void             pico_hub_uart_deinit(PICO_HUB_UART bus)
 {
-	assert(pico_hub.is_created);
-
-	if (bus < PICO_HUB_UART_BUS_COUNT)
+	if (pico_hub.is_created && (bus < PICO_HUB_UART_BUS_COUNT))
 		if (auto uart = &pico_hub.uart[bus]; uart->is_initialized)
 		{
 			uart_deinit(uart->bus);
@@ -1753,7 +1696,8 @@ void             pico_hub_uart_deinit(PICO_HUB_UART bus)
 }
 bool             pico_hub_uart_read(PICO_HUB_UART bus, void* buffer, size_t size)
 {
-	assert(pico_hub.is_created);
+	if (!pico_hub.is_created)
+		return false;
 
 	if (bus >= PICO_HUB_UART_BUS_COUNT)
 		return false;
@@ -1769,9 +1713,7 @@ bool             pico_hub_uart_read(PICO_HUB_UART bus, void* buffer, size_t size
 }
 bool             pico_hub_uart_write(PICO_HUB_UART bus, const void* buffer, size_t size)
 {
-	assert(pico_hub.is_created);
-
-	if (bus >= PICO_HUB_UART_BUS_COUNT)
+	if (!pico_hub.is_created || (bus >= PICO_HUB_UART_BUS_COUNT))
 		return false;
 
 	auto uart = &pico_hub.uart[bus];
@@ -1784,9 +1726,11 @@ bool             pico_hub_uart_write(PICO_HUB_UART bus, const void* buffer, size
 	return true;
 }
 
-// @return length
 size_t           pico_hub_wifi_get_country(char* value, size_t length)
 {
+	if (!pico_hub.is_created)
+		return 0;
+
 #if defined(LIB_PICO_CYW43_ARCH) && CYW43_LWIP
 	if (value)
 	{
@@ -1806,10 +1750,11 @@ size_t           pico_hub_wifi_get_country(char* value, size_t length)
 	return 0;
 #endif
 }
-// @return 0 on error
-// @return -1 on callback returned false
 int              pico_hub_wifi_scan(pico_hub_wifi_scan_callback callback, void* param)
 {
+	if (!pico_hub.is_created)
+		return 0;
+
 #if defined(LIB_PICO_CYW43_ARCH) && CYW43_LWIP
 	struct wifi_scan_context
 	{
@@ -1874,6 +1819,9 @@ int              pico_hub_wifi_scan(pico_hub_wifi_scan_callback callback, void* 
 }
 bool             pico_hub_wifi_ap_open(const char* ssid, const char* passwd, PICO_HUB_WIFI_AUTH auth, uint8_t channel)
 {
+	if (!pico_hub.is_created)
+		return false;
+
 #if defined(LIB_PICO_CYW43_ARCH) && CYW43_LWIP
 	if (pico_hub.wifi.ap.is_open)
 		pico_hub_wifi_ap_close();
@@ -1903,7 +1851,7 @@ bool             pico_hub_wifi_ap_open(const char* ssid, const char* passwd, PIC
 void             pico_hub_wifi_ap_close()
 {
 #if defined(LIB_PICO_CYW43_ARCH) && CYW43_LWIP
-	if (pico_hub.wifi.ap.is_open)
+	if (pico_hub.is_created && pico_hub.wifi.ap.is_open)
 	{
 		cyw43_arch_disable_ap_mode();
 
@@ -1914,6 +1862,9 @@ void             pico_hub_wifi_ap_close()
 }
 bool             pico_hub_wifi_station_connect(const char* ssid, const char* passwd, PICO_HUB_WIFI_AUTH auth)
 {
+	if (!pico_hub.is_created)
+		return false;
+
 #if defined(LIB_PICO_CYW43_ARCH) && CYW43_LWIP
 	if (pico_hub.wifi.station.is_open)
 		pico_hub_wifi_station_disconnect();
@@ -1945,7 +1896,7 @@ bool             pico_hub_wifi_station_connect(const char* ssid, const char* pas
 void             pico_hub_wifi_station_disconnect()
 {
 #if defined(LIB_PICO_CYW43_ARCH) && CYW43_LWIP
-	if (pico_hub.wifi.station.is_open)
+	if (pico_hub.is_created && pico_hub.wifi.station.is_open)
 	{
 		cyw43_arch_disable_sta_mode();
 
@@ -2458,6 +2409,18 @@ bool             pico_hub_packet_handler_gpio_set_pull_down(const void* buffer, 
 
 	return false;
 }
+bool             pico_hub_packet_handler_gpio_get_function(const void* buffer, size_t size)
+{
+	if (auto request = pico_hub_io_get_request<PICO_HUB_OPCODE_GPIO_GET_FUNCTION>(buffer, size))
+	{
+		pico_hub_packet_response<PICO_HUB_OPCODE_GPIO_GET_FUNCTION> response;
+		response.success = pico_hub_gpio_get_function(request->pin, &response.value);
+
+		return pico_hub_io_send_response(response);
+	}
+
+	return false;
+}
 bool             pico_hub_packet_handler_gpio_get_direction(const void* buffer, size_t size)
 {
 	if (auto request = pico_hub_io_get_request<PICO_HUB_OPCODE_GPIO_GET_DIRECTION>(buffer, size))
@@ -2486,11 +2449,8 @@ bool             pico_hub_packet_handler_gpio_get_drive_strength(const void* buf
 {
 	if (auto request = pico_hub_io_get_request<PICO_HUB_OPCODE_GPIO_GET_DRIVE_STRENGTH>(buffer, size))
 	{
-		int drive_strength;
-
 		pico_hub_packet_response<PICO_HUB_OPCODE_GPIO_GET_DRIVE_STRENGTH> response;
-		response.success = pico_hub_gpio_get_drive_strength(request->pin, &drive_strength);
-		response.value   = (uint8_t)drive_strength;
+		response.success = pico_hub_gpio_get_drive_strength(request->pin, &response.value);
 
 		return pico_hub_io_send_response(response);
 	}

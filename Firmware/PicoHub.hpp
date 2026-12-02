@@ -63,12 +63,12 @@ bool             pico_hub_gpio_get_pull_up(uint8_t pin, bool* value);
 bool             pico_hub_gpio_set_pull_up(uint8_t pin, bool value);
 bool             pico_hub_gpio_get_pull_down(uint8_t pin, bool* value);
 bool             pico_hub_gpio_set_pull_down(uint8_t pin, bool value);
-int              pico_hub_gpio_get_function(uint8_t pin);
-bool             pico_hub_gpio_set_function(uint8_t pin, int value);
+bool             pico_hub_gpio_get_function(uint8_t pin, PICO_HUB_GPIO_FUNCTION* value);
+bool             pico_hub_gpio_set_function(uint8_t pin, PICO_HUB_GPIO_FUNCTION value);
 bool             pico_hub_gpio_get_direction(uint8_t pin, bool* value);
 bool             pico_hub_gpio_set_direction(uint8_t pin, bool value);
-bool             pico_hub_gpio_get_drive_strength(uint8_t pin, int* value);
-bool             pico_hub_gpio_set_drive_strength(uint8_t pin, int value);
+bool             pico_hub_gpio_get_drive_strength(uint8_t pin, PICO_HUB_GPIO_DRIVE_STRENGTH* value);
+bool             pico_hub_gpio_set_drive_strength(uint8_t pin, PICO_HUB_GPIO_DRIVE_STRENGTH value);
 bool             pico_hub_gpio_read(uint8_t pin, bool* value);
 bool             pico_hub_gpio_write(uint8_t pin, bool value);
 

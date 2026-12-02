@@ -1,7 +1,5 @@
 #include "PicoHub.hpp"
 
-#include <Firmware/Base16.hpp>
-
 #include <chrono>
 #include <string>
 #include <utility>
@@ -169,24 +167,27 @@ bool         pico_hub_io_send(pico_hub_io* io, const void* buffer, size_t size)
 	// }
 #endif
 
-	std::string base16(size * 2, '\0');
+	// std::string base16(size * 2, '\0');
 
-	{
-		auto value  = (const uint8_t*)buffer;
-		auto string = &base16[0];
+	// {
+	// 	auto value  = (const uint8_t*)buffer;
+	// 	auto string = &base16[0];
 
-		for (size_t i = 0; i < size; ++i, string += 2, ++value)
-			pico_hub_base16_encode(string[0], string[1], *value);
-	}
+	// 	for (size_t i = 0; i < size; ++i, string += 2, ++value)
+	// 		pico_hub_base16_encode(string[0], string[1], *value);
+	// }
 
-	size_t total_bytes_sent = 0;
+	auto   buffer_ptr            = (const uint8_t*)buffer;
+	// auto   buffer_ptr            = base16.data();
+	size_t total_bytes_remaining = size;
+	// size_t total_bytes_remaining = base16.length();
 
-	while (total_bytes_sent < base16.length())
+	while (total_bytes_remaining)
 	{
 #if defined(PICO_HUB_API_UNIX)
 		int bytes_sent;
 
-		if ((bytes_sent = write(io->handle, &base16[total_bytes_sent], base16.length() - total_bytes_sent)) == -1)
+		if ((bytes_sent = write(io->handle, buffer_ptr, total_bytes_remaining)) == -1)
 		{
 			auto error = errno;
 
@@ -199,7 +200,7 @@ bool         pico_hub_io_send(pico_hub_io* io, const void* buffer, size_t size)
 #elif defined(PICO_HUB_API_WIN32)
 		DWORD bytes_sent;
 
-		if (!WriteFile(io->handle, &base16[total_bytes_sent], static_cast<DWORD>(base16.length() - total_bytes_sent), &bytes_sent, nullptr))
+		if (!WriteFile(io->handle, buffer_ptr, (DWORD)total_bytes_remaining, &bytes_sent, nullptr))
 		{
 			auto error = GetLastError();
 
@@ -208,7 +209,8 @@ bool         pico_hub_io_send(pico_hub_io* io, const void* buffer, size_t size)
 			return false;
 		}
 
-		total_bytes_sent += bytes_sent;
+		buffer_ptr            += bytes_sent;
+		total_bytes_remaining -= bytes_sent;
 #endif
 	}
 
@@ -251,16 +253,18 @@ bool         pico_hub_io_receive(pico_hub_io* io, void* buffer, size_t size)
 	// }
 #endif
 
-	std::string base16(size * 2, '\0');
+	// std::string base16(size * 2, '\0');
 
-	size_t total_bytes_received = 0;
+	auto   buffer_ptr            = (uint8_t*)buffer;
+	// auto   buffer_ptr            = base16.data();
+	size_t total_bytes_remaining = size;
 
-	while (total_bytes_received < base16.length())
+	while (total_bytes_remaining)
 	{
 #if defined(PICO_HUB_API_UNIX)
 		int bytes_received;
 
-		if ((bytes_received = read(io->handle, &base16[total_bytes_received], base16.length() - total_bytes_received)) == -1)
+		if ((bytes_received = read(io->handle, buffer_ptr, total_bytes_remaining)) == -1)
 		{
 			auto error = errno;
 
@@ -273,7 +277,7 @@ bool         pico_hub_io_receive(pico_hub_io* io, void* buffer, size_t size)
 #elif defined(PICO_HUB_API_WIN32)
 		DWORD bytes_received;
 
-		if (!ReadFile(io->handle, &base16[total_bytes_received], static_cast<DWORD>(base16.length() - total_bytes_received), &bytes_received, nullptr))
+		if (!ReadFile(io->handle, buffer_ptr, (DWORD)total_bytes_remaining, &bytes_received, nullptr))
 		{
 			auto error = GetLastError();
 
@@ -282,16 +286,17 @@ bool         pico_hub_io_receive(pico_hub_io* io, void* buffer, size_t size)
 			return false;
 		}
 
-		total_bytes_received += bytes_received;
+		buffer_ptr            += bytes_received;
+		total_bytes_remaining -= bytes_received;
 #endif
 	}
 
-	auto value  = (uint8_t*)buffer;
-	auto string = base16.c_str();
+	// auto value  = (uint8_t*)buffer;
+	// auto string = base16.c_str();
 
-	for (size_t i = 0; i < size; ++i, string += 2, ++value)
-		if (!pico_hub_base16_decode(string[0], string[1], *value))
-			return false;
+	// for (size_t i = 0; i < size; ++i, string += 2, ++value)
+	// 	if (!pico_hub_base16_decode(string[0], string[1], *value))
+	// 		return false;
 
 	return true;
 }
@@ -1187,6 +1192,24 @@ int       pico_hub_gpio_set_pull_down(pico_hub* hub, uint8_t pin, bool value)
 
 	return PICO_HUB_ERROR_NONE;
 }
+int       pico_hub_gpio_get_function(pico_hub* hub, uint8_t pin, PICO_HUB_GPIO_FUNCTION* value)
+{
+	pico_hub_packet_request<PICO_HUB_OPCODE_GPIO_GET_FUNCTION> request =
+	{
+		.pin = pin
+	};
+	pico_hub_packet_response<PICO_HUB_OPCODE_GPIO_GET_FUNCTION> response;
+
+	if (!pico_hub_io_send_request_receive_response(hub->io, request, response))
+		return PICO_HUB_ERROR_IO_ERROR;
+
+	if (!response.success)
+		return PICO_HUB_ERROR_REQUEST_FAILED;
+
+	*value = response.value;
+
+	return PICO_HUB_ERROR_NONE;
+}
 int       pico_hub_gpio_get_direction(pico_hub* hub, uint8_t pin, bool* value)
 {
 	pico_hub_packet_request<PICO_HUB_OPCODE_GPIO_GET_DIRECTION> request =
@@ -1222,7 +1245,7 @@ int       pico_hub_gpio_set_direction(pico_hub* hub, uint8_t pin, bool value)
 
 	return PICO_HUB_ERROR_NONE;
 }
-int       pico_hub_gpio_get_drive_strength(pico_hub* hub, uint8_t pin, int* value)
+int       pico_hub_gpio_get_drive_strength(pico_hub* hub, uint8_t pin, PICO_HUB_GPIO_DRIVE_STRENGTH* value)
 {
 	pico_hub_packet_request<PICO_HUB_OPCODE_GPIO_GET_DRIVE_STRENGTH> request =
 	{
@@ -1240,12 +1263,12 @@ int       pico_hub_gpio_get_drive_strength(pico_hub* hub, uint8_t pin, int* valu
 
 	return PICO_HUB_ERROR_NONE;
 }
-int       pico_hub_gpio_set_drive_strength(pico_hub* hub, uint8_t pin, int value)
+int       pico_hub_gpio_set_drive_strength(pico_hub* hub, uint8_t pin, PICO_HUB_GPIO_DRIVE_STRENGTH value)
 {
 	pico_hub_packet_request<PICO_HUB_OPCODE_GPIO_SET_DRIVE_STRENGTH> request =
 	{
 		.pin   = pin,
-		.value = (uint8_t)value
+		.value = value
 	};
 	pico_hub_packet_response<PICO_HUB_OPCODE_GPIO_SET_DRIVE_STRENGTH> response;
 

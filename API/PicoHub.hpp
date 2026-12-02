@@ -96,10 +96,11 @@ extern "C"
 	PICO_HUB_EXPORT int       pico_hub_gpio_set_pull_up(pico_hub* hub, uint8_t pin, bool value);
 	PICO_HUB_EXPORT int       pico_hub_gpio_get_pull_down(pico_hub* hub, uint8_t pin, bool* value);
 	PICO_HUB_EXPORT int       pico_hub_gpio_set_pull_down(pico_hub* hub, uint8_t pin, bool value);
+	PICO_HUB_EXPORT int       pico_hub_gpio_get_function(pico_hub* hub, uint8_t pin, PICO_HUB_GPIO_FUNCTION* value);
 	PICO_HUB_EXPORT int       pico_hub_gpio_get_direction(pico_hub* hub, uint8_t pin, bool* value);
 	PICO_HUB_EXPORT int       pico_hub_gpio_set_direction(pico_hub* hub, uint8_t pin, bool value);
-	PICO_HUB_EXPORT int       pico_hub_gpio_get_drive_strength(pico_hub* hub, uint8_t pin, int* value);
-	PICO_HUB_EXPORT int       pico_hub_gpio_set_drive_strength(pico_hub* hub, uint8_t pin, int value);
+	PICO_HUB_EXPORT int       pico_hub_gpio_get_drive_strength(pico_hub* hub, uint8_t pin, PICO_HUB_GPIO_DRIVE_STRENGTH* value);
+	PICO_HUB_EXPORT int       pico_hub_gpio_set_drive_strength(pico_hub* hub, uint8_t pin, PICO_HUB_GPIO_DRIVE_STRENGTH value);
 	PICO_HUB_EXPORT int       pico_hub_gpio_read(pico_hub* hub, uint8_t pin, bool* value);
 	PICO_HUB_EXPORT int       pico_hub_gpio_write(pico_hub* hub, uint8_t pin, bool value);
 
